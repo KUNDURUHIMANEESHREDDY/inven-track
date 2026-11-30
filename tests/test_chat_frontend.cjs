@@ -12,7 +12,7 @@ const end = html.indexOf('function generateLocalSmartReply(', start);
 assert.ok(start > 0 && end > start, 'Chat backend implementation must exist');
 const code = html.slice(start, end) + '\nthis.submitChat = handleChatSubmit;\n';
 
-function setup(response) {
+function setup(response, routing = {}) {
     const input = { value: 'Help with my inventory' };
     const sendButton = { disabled: false };
     const messages = [];
@@ -38,9 +38,15 @@ function setup(response) {
     }
     const sandbox = {
         AbortController: FakeController,
+        window: {
+            aiEnsureSettings: routing.ensureSettings || (async () => {}),
+            aiUsesLocalBot: routing.usesLocalBot || (() => false),
+            invenQwen: routing.invenQwen,
+        },
         document: { getElementById(id) {
             if (id === 'ai-chat-input') return input;
             if (id === 'ai-send-btn') return sendButton;
+            if (id === 'ai-chat-bot') return { value: 'staff' };
             return null;
         } },
         appendChatMessage(sender, value) { messages.push({ sender, value }); },
@@ -97,6 +103,8 @@ test('stops pending request after 25 seconds and restores send button', async ()
     }));
     const pending = h.sandbox.submitChat({ preventDefault() {} });
     assert.equal(h.sendButton.disabled, true);
+    await new Promise(resolve => setImmediate(resolve)); // allow VM routing promise to settle
+    assert.equal(h.calls.length, 1);
     h.triggerTimeout();
     await pending;
     assert.match(h.messages[1].value, /timed out after 25 seconds/);
@@ -124,4 +132,30 @@ test('unassigned model error explains the next action', async () => {
     await h.sandbox.submitChat({ preventDefault() {} });
     assert.match(h.messages[1].value, /assign one/);
     assert.equal(h.typing, 0);
+});
+
+test('local Qwen uses authorized context without sending the chat message to cloud', async () => {
+    const generations = [];
+    const h = setup({ ok: true, status: 200, json: async () => ({ instruction: 'Authorized context' }) }, {
+        usesLocalBot: bot => bot === 'staff',
+        invenQwen: { generate: async (...args) => { generations.push(args); return 'Local reply'; } },
+    });
+    await h.sandbox.submitChat({ preventDefault() {} });
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.calls[0].url, '/api/ai/context?bot=staff');
+    assert.equal(h.calls[0].options.credentials, 'same-origin');
+    assert.equal(h.calls[0].options.body, undefined);
+    assert.deepEqual(generations, [['Authorized context', 'Help with my inventory']]);
+    assert.equal(h.messages[1].value, 'Local reply');
+    assert.equal(h.typing, 0);
+    assert.equal(h.sendButton.disabled, false);
+});
+
+test('settings failure does not silently send a request to cloud', async () => {
+    const h = setup(null, { ensureSettings: async () => { throw new Error('Configuration unavailable'); } });
+    await h.sandbox.submitChat({ preventDefault() {} });
+    assert.equal(h.calls.length, 0);
+    assert.match(h.messages[1].value, /Configuration unavailable/);
+    assert.equal(h.typing, 0);
+    assert.equal(h.sendButton.disabled, false);
 });
