@@ -162,7 +162,7 @@ async def origin_guard(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
-    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
     if request.url.scheme == "https":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if request.url.path.startswith("/api/"):
@@ -485,6 +485,11 @@ def frontend_api():
     return FileResponse(ROOT / "frontend" / "api.js", media_type="application/javascript")
 
 
+@app.get("/voice_inventory.js")
+def voice_inventory_script():
+    return FileResponse(ROOT / "frontend" / "voice_inventory.js", media_type="application/javascript")
+
+
 @app.get("/ai_models.js")
 def ai_frontend_script():
     return FileResponse(ROOT / "frontend" / "ai_models.js", media_type="application/javascript")
@@ -612,6 +617,31 @@ def create_product(payload: ProductIn, owner=Depends(current_owner)):
               payload.stock, payload.minStock, dt_iso()))
         row = con.execute("SELECT * FROM products WHERE id=?", (cur.lastrowid,)).fetchone()
         return product_json(row)
+
+
+class VoiceProductsIn(BaseModel):
+    items: list[ProductIn] = Field(min_length=1, max_length=20)
+
+
+@app.post("/api/products/voice-batch", status_code=201)
+def create_voice_products(payload: VoiceProductsIn, owner=Depends(current_owner)):
+    # Validate all rows before starting one transaction.
+    for item in payload.items:
+        if not item.name.strip() or not item.category.strip():
+            raise HTTPException(status_code=422, detail="Item name and category are required.")
+    with database() as con:
+        saved = []
+        for item in payload.items:
+            cur = con.execute("""
+                INSERT INTO products(owner_id,name,category,price_paise,cost_paise,stock,min_stock,created_at)
+                VALUES(?,?,?,?,?,?,?,?)
+            """, (owner["id"], item.name.strip(), item.category.strip(),
+                  money_to_paise(item.price),
+                  money_to_paise(item.costPrice) if item.costPrice is not None else None,
+                  item.stock, item.minStock, dt_iso()))
+            saved.append(product_json(con.execute("SELECT * FROM products WHERE id=?",
+                                                   (cur.lastrowid,)).fetchone()))
+        return {"items": saved}
 
 
 @app.patch("/api/products/{product_id}")

@@ -168,3 +168,30 @@ def test_mobile_login_ambiguous_and_bad_password(client):
     response = client.post("/api/auth/login", json={"identifier": "owner@example.com", "password": "StrongPass123!"})
     assert response.status_code == 200
     assert response.json()["owner"]["email"] == "owner@example.com"
+
+def test_voice_inventory_batch_persists_and_is_owner_scoped(client):
+    payload = {"items": [
+        {"name": "Voice Rice", "category": "Groceries", "price": 60, "stock": 20, "minStock": 8},
+        {"name": "Voice Juice", "category": "Beverages", "price": 35.5, "stock": 10, "minStock": 3},
+    ]}
+    assert client.post("/api/products/voice-batch", json=payload).status_code == 401
+    account(client)
+    invalid = {"items": [payload["items"][0], dict(payload["items"][1], stock=-1)]}
+    assert client.post("/api/products/voice-batch", json=invalid).status_code == 422
+    assert client.get("/api/products").json() == []
+    result = client.post("/api/products/voice-batch", json=payload)
+    assert result.status_code == 201, result.text
+    assert len(result.json()["items"]) == 2
+    inventory = {p["name"]: p for p in client.get("/api/bootstrap").json()["inventory"]}
+    assert inventory["Voice Rice"]["stock"] == 20
+    assert inventory["Voice Juice"]["price"] == 35.5
+    client.post("/api/auth/logout")
+    account(client, "other@example.com", "8888888888")
+    assert client.get("/api/products").json() == []
+
+
+def test_voice_script_and_microphone_policy(client):
+    page = client.get("/")
+    assert "voice-inventory-open" in page.text
+    assert "microphone=(self)" in page.headers["Permissions-Policy"]
+    assert client.get("/voice_inventory.js").status_code == 200

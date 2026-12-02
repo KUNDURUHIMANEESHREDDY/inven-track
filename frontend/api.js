@@ -145,6 +145,16 @@
         } catch (error) { showToast(error.message, 'warning'); }
     };
 
+    window.saveVoiceInventory = async function(items) {
+        const result = await api('/api/products/voice-batch', {
+            method: 'POST', body: JSON.stringify({ items })
+        });
+        // A refresh failure must not make a successful mutation look retryable.
+        try { await loadStore(); }
+        catch (_) { return { ...result, refreshFailed: true }; }
+        return result;
+    };
+
     window.deleteInventoryItem = async function(id) {
         try {
             await api('/api/products/' + id, { method: 'DELETE' });

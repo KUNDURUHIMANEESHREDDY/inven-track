@@ -32,6 +32,25 @@ The backend handles tenant authorization, invoice calculations, stock transactio
 
 The hosted link is a demo. Production persistence, payment enablement, backup restoration and managed-auth integration must be validated for the actual deployment.
 
+## Voice inventory entry
+
+Open Inventory and select **Voice entry**. In a supported browser on HTTPS or
+localhost, start the microphone and say, for example, "Add 20 packets of rice at
+60 rupees each and add 10 bottles of juice at 35 rupees each." Indian English
+speech recognition may use the browser's online service; users can also type the
+same command without microphone access. Extracted rows are editable, including
+category (initially Groceries), cost and low-stock threshold (initially 8).
+Review all fields and confirm. The authenticated batch API saves up to 20 new
+products in one transaction and refreshes the inventory and billing catalog.
+Unrecognized commands are rejected rather than guessed. Voice entry creates new
+products; it does not match or restock existing products. If a save result is
+uncertain, check inventory before retrying to avoid duplicates.
+
+Tests: \`node --test tests/test_voice_inventory.cjs\`, \`py -m pytest -q tests/test_api.py\`.
+The optional \`py tests/voice_browser_acceptance.py\` requires Playwright and Edge,
+uses a temporary database, and injects synthetic speech results; it does not
+validate actual microphone transcription.
+
 ## Owner login
 
 Sign in to your existing business using your registered email address or Indian mobile number and password. Shared mobile numbers require email login. Registration still requires both contact fields. This is password authentication, not SMS or email OTP verification.
