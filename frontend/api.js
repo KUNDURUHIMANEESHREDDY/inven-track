@@ -105,6 +105,7 @@
             await api('/api/auth/logout', { method: 'POST', body: '{}' });
         } catch (_) { /* Still reset the visible UI when offline. */ }
         window.invenQwen?.cancel();
+        window.voiceAgentClose?.();
         currentOwner = null;
         inventory = [];
         bills = [];
@@ -184,6 +185,21 @@
         cart = next;
         switchTab('billing');
         return {items};
+    };
+
+    // Voice agent uses narrowly defined authenticated operations, not arbitrary URLs.
+    window.voiceWorkspace = {
+        snapshot: () => api('/api/bootstrap'),
+        updateProduct: async (id, patch) => {
+            const saved = await api('/api/products/' + encodeURIComponent(id), {method:'PATCH', body:JSON.stringify(patch)});
+            try { await loadStore(); } catch (_) { return {saved, refreshFailed:true}; }
+            return {saved};
+        },
+        removeProduct: async id => {
+            await api('/api/products/' + encodeURIComponent(id), {method:'DELETE'});
+            try { await loadStore(); } catch (_) { return {refreshFailed:true}; }
+            return {};
+        }
     };
 
     window.deleteInventoryItem = async function(id) {

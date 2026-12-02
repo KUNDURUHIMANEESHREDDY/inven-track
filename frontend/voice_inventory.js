@@ -196,6 +196,11 @@
         catch (err) { setStatus(err.message); }
     }
     function open(initialMode) { mode.value = initialMode; input.value = ''; clearRows(); updateExample(); setStatus('Speak or type item details. Nothing is saved until you confirm.'); dialog.showModal(); }
+    window.openVoiceInventoryDraft = (action, transcript, language) => {
+        if (!['create','restock','bill'].includes(action)) throw new Error('Invalid inventory action.');
+        open(action); lang.value = ['en-IN','hi-IN','kn-IN'].includes(language) ? language : 'en-IN';
+        input.value = transcript; updateExample(); parse();
+    };
     el('open').addEventListener('click', () => open('create'));
     document.getElementById('voice-billing-open').addEventListener('click', () => open('bill'));
     [mode, lang].forEach(control => control.addEventListener('change', () => { stopMic(); clearRows(); updateExample(); setStatus('Extract the transcript using the selected action and language.'); }));

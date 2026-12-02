@@ -507,6 +507,11 @@ def ai_frontend_script():
     return FileResponse(ROOT / "frontend" / "ai_models.js", media_type="application/javascript")
 
 
+@app.get("/voice_agent.js")
+def voice_agent_script():
+    return FileResponse(ROOT / "frontend" / "voice_agent.js", media_type="application/javascript")
+
+
 @app.get("/qwen_local.js")
 def qwen_local_script():
     return FileResponse(ROOT / "frontend" / "qwen_local.js", media_type="application/javascript")

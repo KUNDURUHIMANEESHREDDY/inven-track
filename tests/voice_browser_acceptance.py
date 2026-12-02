@@ -140,6 +140,49 @@ with tempfile.TemporaryDirectory() as tmp:
             after_confirm = {row["name"]:row for row in page.request.get(base+"/api/products").json()}
             assert after_confirm["Voice Test Rice"]["stock"] == 27
             print("PASS: simulated Qwen draft -> editable review -> explicit confirmation -> persisted restock",flush=True)
+            page.locator("#voice-agent-open").click()
+            def command(text):
+                page.locator("#voice-agent-text").fill(text)
+                page.locator("#voice-agent-plan").click()
+            invoice_count = len(page.request.get(base+"/api/invoices").json())
+            today_count = page.request.get(base+"/api/dashboard").json()["todayBills"]
+            command("show today's sales")
+            expect(page.locator("#voice-agent-status")).to_contain_text(f"{today_count} invoices")
+            command("change price of Voice Test Rice to 72")
+            expect(page.locator("#voice-agent-review")).to_be_visible()
+            assert page.request.get(base+"/api/products").json()
+            check = {r["name"]:r for r in page.request.get(base+"/api/products").json()}
+            assert check["Voice Test Rice"]["price"] == 60
+            page.locator("#voice-agent-confirm").click()
+            expect(page.locator("#voice-agent-status")).to_contain_text("Confirmed change saved")
+            check = {r["name"]:r for r in page.request.get(base+"/api/products").json()}
+            assert check["Voice Test Rice"]["price"] == 72
+            command("delete product Voice Test Juice")
+            expect(page.locator("#voice-agent-review")).to_be_visible()
+            page.locator("#voice-agent-close").click()
+            assert any(r["name"]=="Voice Test Juice" for r in page.request.get(base+"/api/products").json())
+            page.locator("#voice-agent-open").click()
+            command("restock 3 Voice Test Rice")
+            expect(page.locator("#voice-agent-review")).to_be_visible()
+            page.locator("#voice-agent-confirm").click()
+            expect(page.locator("#voice-inventory-dialog")).to_be_visible()
+            expect(page.locator("#voice-inventory-rows fieldset")).to_have_count(1)
+            page.locator("#voice-inventory-save").click()
+            expect(page.locator("#voice-inventory-dialog")).not_to_be_visible()
+            check = {r["name"]:r for r in page.request.get(base+"/api/products").json()}
+            assert check["Voice Test Rice"]["stock"] == 30
+            page.locator("#voice-agent-open").click()
+            command("delete product Voice Test Juice")
+            expect(page.locator("#voice-agent-review")).to_be_visible()
+            page.locator("#voice-agent-confirm").click()
+            expect(page.locator("#voice-agent-status")).to_contain_text("Confirmed change saved")
+            assert not any(r["name"]=="Voice Test Juice" for r in page.request.get(base+"/api/products").json())
+            assert len(page.request.get(base+"/api/invoices").json()) == invoice_count
+            command("read API keys")
+            expect(page.locator("#voice-agent-status")).to_contain_text("Command not recognized")
+            expect(page.locator("#voice-agent-review")).not_to_be_visible()
+            page.locator("#voice-agent-close").click()
+            print("PASS: workspace agent metrics, confirmed price change, cancelled deletion, restock handoff, confirmed deletion, invoice preservation and rejected unsupported access",flush=True)
             browser.close()
             print("PASS: synthetic speech -> editable preview -> explicit confirmation -> real database -> refreshed website -> reload")
     finally:

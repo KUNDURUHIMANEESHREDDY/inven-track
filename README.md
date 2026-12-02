@@ -149,3 +149,15 @@ are preserved; switch explicitly to a cloud model if needed. No automatic
 cloud transmission of voice transcripts or local chat prompts occurs.
 Real model inference and multilingual extraction quality must be verified
 separately from the automated routing and validation tests.
+
+### Workspace voice agent
+
+Open **Voice agent** in the dashboard header. Use the microphone or enter a
+command. The deterministic parser supports English commands; the optional Qwen
+interpretation accepts free-form requests and proposes one supported action.
+The user reviews product matches and changes before confirmation. Inventory
+and billing batches use the existing editable drafts. Checkout opens the
+point of sale for final review; the agent never automatically submits payments.
+The agent reads only the signed-in owner's workspace through authenticated
+APIs and cannot run arbitrary SQL, retrieve credentials, or change permissions.
+Spoken replies use the browser speech synthesis service on request.
