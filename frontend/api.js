@@ -104,6 +104,7 @@
         try {
             await api('/api/auth/logout', { method: 'POST', body: '{}' });
         } catch (_) { /* Still reset the visible UI when offline. */ }
+        window.invenQwen?.cancel();
         currentOwner = null;
         inventory = [];
         bills = [];

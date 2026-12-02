@@ -119,6 +119,27 @@ with tempfile.TemporaryDirectory() as tmp:
             assert after["Voice Test Rice"]["stock"] == 23
             assert after["Voice Test Juice"]["stock"] == 10
             print("PASS: Kannada restock and Hindi bill -> real checkout -> persisted stock deduction")
+            page.reload(wait_until="domcontentloaded")
+            expect(page.locator("#nav-inventory")).to_be_visible(timeout=15000)
+            # Simulated model output exercises the actual review/commit UI,
+            # independently of model downloading and inference.
+            page.evaluate("""() => {
+                window.invenQwen.available = () => true;
+                window.invenQwen.generate = async () => JSON.stringify({mode:'restock', items:[{name:'Voice Test Rice',qty:4}]});
+            }""")
+            page.locator("#nav-inventory").click()
+            page.locator("#voice-inventory-open").click()
+            page.locator("#voice-inventory-mode").select_option("restock")
+            page.locator("#voice-inventory-text").fill("Put four more rice bags in stock")
+            page.locator("#voice-inventory-qwen").click()
+            expect(page.locator("#voice-inventory-rows fieldset")).to_have_count(1)
+            before_confirm = {row["name"]:row for row in page.request.get(base+"/api/products").json()}
+            assert before_confirm["Voice Test Rice"]["stock"] == 23
+            page.locator("#voice-inventory-save").click()
+            expect(page.locator("#voice-inventory-dialog")).not_to_be_visible()
+            after_confirm = {row["name"]:row for row in page.request.get(base+"/api/products").json()}
+            assert after_confirm["Voice Test Rice"]["stock"] == 27
+            print("PASS: simulated Qwen draft -> editable review -> explicit confirmation -> persisted restock",flush=True)
             browser.close()
             print("PASS: synthetic speech -> editable preview -> explicit confirmation -> real database -> refreshed website -> reload")
     finally:

@@ -34,3 +34,15 @@ test('catalog matching distinguishes exact, ambiguous and unknown products', () 
     assert.deepEqual(matchProducts('दूध',catalog).map(p=>p.id),[3]);
     assert.deepEqual(matchProducts('unknown',catalog),[]);
 });
+
+test('Qwen drafts require the selected action and bounded explicit fields', () => {
+    const {parseQwenDraft} = require('../frontend/voice_inventory.js');
+    const encode = (mode,items) => JSON.stringify({mode,items});
+    assert.deepEqual(parseQwenDraft(encode('bill',[{name:'Rice',qty:2,price:0,id:999}]),'bill'),[{name:'Rice',qty:2}]);
+    assert.equal(parseQwenDraft(encode('create',[{name:'Rice',qty:3,price:60.5}]),'create')[0].price,60.5);
+    assert.throws(()=>parseQwenDraft(encode('bill',[{name:'Rice',qty:2}]),'restock'));
+    assert.throws(()=>parseQwenDraft(encode('create',[{name:'Rice',qty:3}]),'create'));
+    assert.throws(()=>parseQwenDraft(encode('bill',[{name:'Rice',qty:1.5}]),'bill'));
+    assert.throws(()=>parseQwenDraft(encode('bill',[]),'bill'));
+    assert.throws(()=>parseQwenDraft('not JSON','bill'));
+});
