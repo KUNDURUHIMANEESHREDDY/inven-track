@@ -46,14 +46,30 @@
             if (Number.isFinite(detail.percent)) progress.value = detail.percent;
         }
     }
-    if (window.invenQwen) window.invenQwen.onStatus = qwenStatus;
+    if (window.invenQwen) {
+        window.invenQwen.onStatus = qwenStatus;
+        const size = byId('ai-qwen-size');
+        if (size) {
+            size.value = window.invenQwen.selectedModel;
+            size.addEventListener('change', () => {
+                try {
+                    window.invenQwen.selectModel(size.value);
+                    renderBots();
+                    qwenStatus('idle',{});
+                } catch (error) {
+                    size.value = window.invenQwen.selectedModel;
+                    message(error.message, 'warning');
+                }
+            });
+        }
+    }
     window.aiQwenWarmup = async function() {
         if (!window.invenQwen) return;
         const button = byId('ai-qwen-download');
         if (button) button.disabled = true;
         try {
             await window.invenQwen.load();
-            message('Qwen3.5-0.8B is ready on this device.', 'success');
+            message((window.invenQwen.models?.[window.invenQwen.selectedModel] || 'Qwen') + ' is ready on this device.', 'success');
         } catch (error) {
             qwenStatus('failed', {});
             message(error.message, 'warning');
@@ -182,7 +198,7 @@
     function modelOptions(selected) {
         return '<option value="">No model selected</option>' +
             '<option value="' + LOCAL_MODEL + '"' + (selected === LOCAL_MODEL ? ' selected' : '') +
-            '>Qwen3.5-0.8B · On this device (WebGPU)</option>' + registry.models.map(function(m) {
+            '>' + (window.invenQwen?.models?.[window.invenQwen.selectedModel] || 'Qwen3.5-0.8B') + ' · On this device (WebGPU)</option>' + registry.models.map(function(m) {
             return '<option value="' + m.id + '"' + (selected === m.id ? ' selected' : '') + '>' +
                 safe(m.name) + ' · ' + safe(m.modelId) + '</option>';
         }).join('');

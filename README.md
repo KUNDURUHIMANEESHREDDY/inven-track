@@ -161,3 +161,19 @@ point of sale for final review; the agent never automatically submits payments.
 The agent reads only the signed-in owner's workspace through authenticated
 APIs and cannot run arbitrary SQL, retrieve credentials, or change permissions.
 Spoken replies use the browser speech synthesis service on request.
+
+### Local model sizes and command benchmark
+
+The AI Model Studio size selector controls browser-local Qwen for assistants
+and voice command interpretation. Qwen3.5-0.8B stays the default. The optional
+4-bit Qwen3.5-2B uses the pinned ONNX Community revision
+315216e893038beefcc6eba41ac168913dd0d879. Switching models terminates the
+previous worker rather than holding two models in GPU memory. Downloads
+are opt-in, and 0.8B and configured cloud models remain selectable.
+
+Run the real Edge WebGPU smoke test using QWEN_TEST_MODEL=2b (or 0.8b).
+Run python scripts/benchmark_voice_models.py --model 0.8b and repeat with
+--model 2b for the same 100 synthetic English/Hindi/Kannada commands.
+The benchmark saves every attempted inference, validated plan accuracy and
+latency. It never executes inventory or billing mutations. The 2B option is
+experimental until real inference and comparative accuracy are verified.

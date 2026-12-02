@@ -1,6 +1,7 @@
 (function () {
     'use strict';
     const pages = {'dashboard':'overview','overview':'overview','inventory':'inventory','billing':'billing','point of sale':'billing','sales history':'transactions','transactions':'transactions','ai settings':'ai','ai model studio':'ai'};
+    const AGENT_INSTRUCTION = 'Translate the user request into exactly one English command from this allowlist: open dashboard/inventory/billing/sales history/ai settings; show today sales; show low stock; show profit; show recent invoices; show invoice INV-1001; stock of PRODUCT; restock QUANTITY PRODUCT; bill QUANTITY PRODUCT; add QUANTITY PRODUCT at PRICE rupees each; change price/cost/stock/threshold/category of PRODUCT to VALUE; rename PRODUCT to NAME; delete product PRODUCT; review checkout; clear cart; ask AI QUESTION. Preserve all user quantities and names; never infer values. For unsupported or ambiguous requests return {"command":""}. Output only JSON {"command":"..."}.';
     const allowedFields = {price:'price',cost:'costPrice',stock:'stock',threshold:'minStock',category:'category'};
     function parseAgent(text) {
         if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw new Error('Enter a command of up to 2000 characters.');
@@ -52,7 +53,7 @@
         if(!value||typeof value.command!=='string') throw new Error('Missing command.');
         return parseAgent(value.command);
     }
-    if(typeof module==='object'&&module.exports) module.exports={parseAgent,parseModel,matches};
+    if(typeof module==='object'&&module.exports) module.exports={parseAgent,parseModel,matches,AGENT_INSTRUCTION};
     if(typeof document==='undefined') return;
     const el=id=>document.getElementById('voice-agent-'+id);
     const dialog=el('dialog'); if(!dialog) return;
@@ -105,7 +106,7 @@
             if(useModel){
                 if(!window.invenQwen?.available())throw new Error('WebGPU unavailable.');
                 say('Understanding locally with Qwen...');
-                const instruction='Translate the user request into exactly one English command from this allowlist: open dashboard/inventory/billing/sales history/ai settings; show today sales; show low stock; show profit; show recent invoices; show invoice INV-1001; stock of PRODUCT; restock QUANTITY PRODUCT; bill QUANTITY PRODUCT; add QUANTITY PRODUCT at PRICE rupees each; change price/cost/stock/threshold/category of PRODUCT to VALUE; rename PRODUCT to NAME; delete product PRODUCT; review checkout; clear cart; ask AI QUESTION. Preserve all user quantities and names; never infer values. For unsupported or ambiguous requests return {"command":""}. Output only JSON {"command":"..."}.';
+                const instruction=AGENT_INSTRUCTION;
                 plan=parseModel(await window.invenQwen.generate(instruction,text));
             }else plan=parseAgent(text);
             if(generation!==request||owner()!==account||!dialog.open)return;

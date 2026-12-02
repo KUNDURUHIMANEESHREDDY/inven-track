@@ -1,7 +1,11 @@
 /* Bundled by npm run build:qwen. No API keys or store data are persisted here. */
 import { AutoProcessor, Qwen3_5ForConditionalGeneration, env } from '@huggingface/transformers';
 
-const MODEL_ID = 'onnx-community/Qwen3.5-0.8B-ONNX';
+const MODEL_CONFIG = Object.freeze({
+    '0.8b': {id:'onnx-community/Qwen3.5-0.8B-ONNX'},
+    '2b': {id:'onnx-community/Qwen3.5-2B-ONNX', revision:'315216e893038beefcc6eba41ac168913dd0d879'}
+});
+let activeKey = null;
 env.useBrowserCache = true;
 env.useWasmCache = true;
 env.allowLocalModels = false;
@@ -23,7 +27,12 @@ function friendlyError(error) {
     }
     return 'Local Qwen could not initialize or generate. Check browser WebGPU support and try again.';
 }
-async function ensureLoaded() {
+async function ensureLoaded(key) {
+    if (!Object.hasOwn(MODEL_CONFIG,key)) throw new Error('Unsupported model');
+    if (activeKey && activeKey !== key) throw new Error('Worker model mismatch');
+    activeKey = key;
+    const config = MODEL_CONFIG[key];
+    const options = config.revision ? {revision:config.revision} : {};
     if (!self.navigator || !self.navigator.gpu) {
         throw new Error('WebGPU unavailable');
     }
@@ -36,8 +45,9 @@ async function ensureLoaded() {
                 }
             };
             report('loading');
-            processor = await AutoProcessor.from_pretrained(MODEL_ID, { progress_callback });
-            model = await Qwen3_5ForConditionalGeneration.from_pretrained(MODEL_ID, {
+            processor = await AutoProcessor.from_pretrained(config.id, { ...options, progress_callback });
+            model = await Qwen3_5ForConditionalGeneration.from_pretrained(config.id, {
+                ...options,
                 device: 'webgpu',
                 dtype: {
                     embed_tokens: 'q4',
@@ -57,10 +67,10 @@ async function ensureLoaded() {
     return loading;
 }
 self.addEventListener('message', async (event) => {
-    const { id, type, instruction, message } = event.data || {};
+    const { id, type, instruction, message, modelKey = '0.8b' } = event.data || {};
     if (!Number.isInteger(id) || !['load', 'generate'].includes(type)) return;
     try {
-        await ensureLoaded();
+        await ensureLoaded(modelKey);
         if (type === 'load') {
             self.postMessage({ type: 'result', id, text: 'Model ready' });
             return;

@@ -14,7 +14,7 @@ test('Qwen is visible as an opt-in assistant model and cloud provider UI remains
     assert.match(page, /src="\/qwen_local.js"/);
     assert.match(page, /window\.invenQwen\.generate\(context\.instruction, query\)/);
     assert.match(page, /fetch\('\/api\/ai\/chat'/);
-    assert.match(studio, /Qwen3\.5-0\.8B · On this device/);
+    assert.match(studio, /Qwen3\.5-0\.8B/);
 });
 
 test('selecting local Qwen preserves assigned cloud model and is scoped per owner and bot', async () => {
@@ -87,4 +87,26 @@ test('Qwen local runtime loads lazily and refuses unsupported browsers', async (
     const unsupported = { isSecureContext: true };
     vm.runInNewContext(runtime, { window: unsupported, navigator: {}, Worker: FakeWorker, document: { querySelector: () => null }, Map, Promise, setTimeout, clearTimeout });
     await assert.rejects(unsupported.invenQwen.load(), /WebGPU/);
+});
+
+test('switching Qwen size replaces the worker and preserves explicit choice', async () => {
+    const workers = [], store = new Map();
+    class FakeWorker {
+        constructor() { workers.push(this); }
+        postMessage(request) { this.last = request; this.onmessage({data:{type:'result',id:request.id,text:'ready'}}); }
+        terminate() { this.terminated = true; }
+    }
+    const window = {isSecureContext:true,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}};
+    vm.runInNewContext(runtime,{window,navigator:{gpu:{}},Worker:FakeWorker,document:{querySelector:()=>null},Map,Promise,setTimeout,clearTimeout});
+    assert.equal(window.invenQwen.selectedModel,'0.8b');
+    await window.invenQwen.load();
+    assert.equal(workers[0].last.modelKey,'0.8b');
+    window.invenQwen.selectModel('2b');
+    assert.equal(workers[0].terminated,true);
+    assert.equal(store.get('inven:qwen:size:v1'),'2b');
+    await window.invenQwen.generate('rules','test');
+    assert.equal(workers[1].last.modelKey,'2b');
+    assert.throws(()=>window.invenQwen.selectModel('arbitrary-url'));
+    window.invenQwen.selectModel('0.8b');
+    assert.equal(workers[1].terminated,true);
 });

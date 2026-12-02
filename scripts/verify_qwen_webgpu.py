@@ -81,6 +81,9 @@ def main():
                         document.getElementById('ai-bot-model-staff').value = 'browser-qwen';
                         await window.aiSaveBot('staff');
                     }""")
+                    model_key = os.getenv("QWEN_TEST_MODEL", "0.8b")
+                    page.evaluate("(key) => window.invenQwen.selectModel(key)", model_key)
+                    print("Testing model:", model_key, flush=True)
                     selected = page.evaluate("window.aiUsesLocalBot('staff')")
                     print("Local model selected:", selected)
                     if not selected:
@@ -107,7 +110,7 @@ def main():
                     }""", context["body"]["instruction"])
                     started = time.monotonic()
                     previous = ""
-                    while time.monotonic() - started < 210:
+                    while time.monotonic() - started < 245:
                         page.wait_for_timeout(1000)
                         status = page.evaluate("""() => ({
                             result: window.__qwenResult,
