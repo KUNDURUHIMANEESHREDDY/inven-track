@@ -61,195 +61,85 @@
     <!-- =====================================================================
          1. AUTHENTICATION VIEW (OWNER LOGIN / CREATE ACCOUNT)
     ====================================================================== -->
-    <div id="auth-screen" class="min-h-screen flex flex-col lg:flex-row bg-slate-900">
-        <!-- Left Brand Showcase Panel -->
-        <div class="auth-brand lg:w-5/12 bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 text-white p-8 lg:p-12 flex flex-col justify-between relative overflow-hidden">
-            <!-- Subtle decorative grid/glow -->
-            <div class="absolute -top-24 -left-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
-            <div class="absolute bottom-10 right-10 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div class="relative z-10">
-
-                <div class="flex items-center gap-3 mb-6">
-                    <div class="w-11 h-11 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30">
-                        <i data-lucide="store" class="w-6 h-6 text-white"></i>
+    <div id="auth-screen" class="auth-layout">
+        <main class="auth-main">
+            <header class="auth-logo">
+                <span class="auth-mark"><i data-lucide="boxes"></i></span>
+                <span>InvenTrack<small>Business management</small></span>
+            </header>
+            <div class="auth-card">
+                <div class="auth-tabs" aria-label="Account mode">
+                    <button type="button" id="tab-login" aria-pressed="true" onclick="switchAuthMode('login')">Sign in</button>
+                    <button type="button" id="tab-signup" aria-pressed="false" onclick="switchAuthMode('signup')">Create account</button>
+                </div>
+                <div class="auth-intro">
+                    <h1 id="auth-heading">Welcome back.</h1>
+                    <p id="auth-subtext">Sign in to manage your business workspace.</p>
+                </div>
+                <div id="auth-error" role="alert" class="hidden auth-error">
+                    <i data-lucide="alert-circle"></i><span id="auth-error-text"></span>
+                </div>
+                <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+                    <div id="signup-fields" class="hidden auth-fields">
+                        <label for="input-biz-name">Business name<input id="input-biz-name" type="text" autocomplete="organization" placeholder="Your business name" disabled></label>
+                        <fieldset class="auth-business"><legend>Business category</legend>
+                            <div class="auth-categories">
+                                <label><input type="radio" name="bizType" value="Supermart" checked disabled><span><i data-lucide="shopping-cart"></i>Supermart</span></label>
+                                <label><input type="radio" name="bizType" value="Hotel / Restaurant" disabled><span><i data-lucide="utensils"></i>Hotel / Cafe</span></label>
+                                <label><input type="radio" name="bizType" value="General Store" disabled><span><i data-lucide="package"></i>General store</span></label>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div id="login-identifier-field">
+                        <label for="input-identifier">Email or mobile number</label>
+                        <div class="auth-input"><i data-lucide="user-round"></i><input type="text" id="input-identifier" autocomplete="username" maxlength="254" required placeholder="Enter your email or mobile number"></div>
+                    </div>
+                    <div id="signup-email-field" class="hidden">
+                        <label for="input-email">Email address</label>
+                        <div class="auth-input"><i data-lucide="mail"></i><input type="email" id="input-email" autocomplete="email" disabled placeholder="you@business.com"></div>
+                    </div>
+                    <div id="signup-mobile-field" class="hidden">
+                        <label for="input-mobile">Mobile number</label>
+                        <div class="auth-input auth-phone"><span>+91</span><input type="tel" id="input-mobile" autocomplete="tel-national" disabled maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number"></div>
                     </div>
                     <div>
-                        <h1 class="font-display text-2xl font-extrabold tracking-tight text-white">InvenTrack</h1>
-                        <p class="text-xs text-slate-400">Digital Inventory & Sales Management</p>
+                        <label for="input-password" id="password-label">Password</label>
+                        <div class="auth-input auth-password"><i data-lucide="lock-keyhole"></i><input type="password" id="input-password" autocomplete="current-password" required minlength="1" placeholder="Enter your password"><button type="button" id="auth-password-toggle" aria-label="Show password" aria-pressed="false" onclick="togglePasswordVisibility()">Show</button></div>
+                        <p id="auth-password-hint" class="hidden auth-hint">Use at least 8 characters.</p>
                     </div>
-                </div>
-                <div class="auth-eyebrow">Business management workspace</div>
-                <h2 class="font-display text-3xl lg:text-4xl font-bold leading-tight mb-4">
-                    Run your business. <span class="text-indigo-400">Stay in control.</span>
-                </h2>
-                <p class="auth-description text-slate-300 text-sm leading-relaxed mb-8">
-                    Manage inventory, create invoices, track sales and get AI-powered assistance in one workspace built for retail and hospitality businesses.
-                </p>
-
-                <!-- Feature Highlights -->
-                <div class="auth-features space-y-3.5 text-sm">
-                    <div class="auth-feature flex items-start gap-3 bg-white/5 border border-white/10 p-3.5 rounded-xl">
-                        <div class="p-2 rounded-lg bg-emerald-500/20 text-emerald-400 shrink-0">
-                            <i data-lucide="receipt" class="w-4 h-4"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-white">Billing & inventory</p>
-                            <p class="text-xs text-slate-400 mt-0.5">Every customer bill automatically deducts inventory and updates sales KPIs.</p>
-                        </div>
-                    </div>
-                    <div class="auth-feature flex items-start gap-3 bg-white/5 border border-white/10 p-3.5 rounded-xl">
-                        <div class="p-2 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
-                            <i data-lucide="bell-ring" class="w-4 h-4"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-white">Stock alerts</p>
-                            <p class="text-xs text-slate-400 mt-0.5">Instant dashboard warnings with one-click restock actions.</p>
-                        </div>
-                    </div>
-                    <div class="auth-feature flex items-start gap-3 bg-white/5 border border-white/10 p-3.5 rounded-xl">
-                        <div class="p-2 rounded-lg bg-indigo-500/20 text-indigo-300 shrink-0">
-                            <i data-lucide="bot" class="w-4 h-4"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-white">AI-powered assistance</p>
-                            <p class="text-xs text-slate-400 mt-0.5">Get help with everyday workflows using configurable AI assistants.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="auth-footer relative z-10 pt-8 mt-8 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
-                <span>Designed for growing businesses</span>
-                <span class="text-indigo-300 font-medium">INR (₹) Enabled</span>
-            </div>
-        </div>
-
-        <!-- Right Owner Login / Account Creation Form -->
-        <div class="auth-main lg:w-7/12 bg-slate-50 flex items-center justify-center p-6 sm:p-10 lg:p-14">
-            <div class="auth-card w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/70 border border-slate-200/80 p-7 sm:p-8">
-                
-                <!-- Auth Mode Tabs -->
-                <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl mb-6">
-                    <button type="button" id="tab-signup" onclick="switchAuthMode('signup')" class="py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm transition-all">
-                        Create Owner Account
-                    </button>
-                    <button type="button" id="tab-login" onclick="switchAuthMode('login')" class="py-2.5 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all">
-                        Owner Login
-                    </button>
-                </div>
-
-                <div class="mb-6">
-                    <h3 id="auth-heading" class="font-display text-xl font-bold text-slate-900">Register Your Business</h3>
-                    <p id="auth-subtext" class="text-xs text-slate-500 mt-1">Create an owner profile with email, mobile number & password to enter the dashboard.</p>
-                </div>
-
-                <!-- Validation Banner -->
-                <div id="auth-error" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2">
-                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-                    <span id="auth-error-text">Please fill in all required fields.</span>
-                </div>
-
-                <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
-                    <!-- Sign-Up Specific Fields -->
-                    <div id="signup-fields" class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Business / Shop Name *</label>
-                            <div class="relative">
-                                <i data-lucide="building-2" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
-                                <input type="text" id="input-biz-name" placeholder="e.g., Sri Lakshmi Supermart & Hotel" class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Business Category *</label>
-                            <div class="grid grid-cols-3 gap-2">
-                                <label class="cursor-pointer">
-                                    <input type="radio" name="bizType" value="Supermart" checked class="peer sr-only">
-                                    <div class="p-2.5 text-center rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-600 peer-checked:text-indigo-700 transition">
-                                        <i data-lucide="shopping-cart" class="w-4 h-4 mx-auto mb-1"></i>
-                                        <span class="block text-[11px] font-semibold">Supermart</span>
-                                    </div>
-                                </label>
-                                <label class="cursor-pointer">
-                                    <input type="radio" name="bizType" value="Hotel / Restaurant" class="peer sr-only">
-                                    <div class="p-2.5 text-center rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-600 peer-checked:text-indigo-700 transition">
-                                        <i data-lucide="utensils" class="w-4 h-4 mx-auto mb-1"></i>
-                                        <span class="block text-[11px] font-semibold">Hotel / Cafe</span>
-                                    </div>
-                                </label>
-                                <label class="cursor-pointer">
-                                    <input type="radio" name="bizType" value="General Store" class="peer sr-only">
-                                    <div class="p-2.5 text-center rounded-xl border border-slate-200 bg-slate-50 peer-checked:bg-indigo-50 peer-checked:border-indigo-600 peer-checked:text-indigo-700 transition">
-                                        <i data-lucide="package" class="w-4 h-4 mx-auto mb-1"></i>
-                                        <span class="block text-[11px] font-semibold">General Store</span>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Login with either registered identifier -->
-                    <div id="login-identifier-field" class="hidden">
-                        <label for="input-identifier" class="block text-xs font-semibold text-slate-700 mb-1.5">Email or mobile number *</label>
-                        <input type="text" id="input-identifier" autocomplete="username" maxlength="254" disabled placeholder="Email address or +91 mobile number" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
-                        <p class="text-xs text-slate-500 mt-1">Use your email if your mobile number is shared by multiple accounts.</p>
-                    </div>
-                    <!-- Owner Email ID -->
-                    <div id="signup-email-field">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Owner Email ID *</label>
-                        <div class="relative">
-                            <i data-lucide="mail" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
-                            <input type="email" id="input-email" required placeholder="owner@business.com" class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
-                        </div>
-                    </div>
-
-                    <!-- Owner Mobile Number -->
-                    <div id="signup-mobile-field">
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Owner Mobile Number *</label>
-                        <div class="relative flex">
-                            <span class="inline-flex items-center px-3 text-xs font-semibold text-slate-600 bg-slate-100 border border-r-0 border-slate-200 rounded-l-xl">
-                                +91
-                            </span>
-                            <input type="tel" id="input-mobile" required maxlength="10" pattern="[0-9]{10}" placeholder="9876543210" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-r-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
-                        </div>
-                    </div>
-
-                    <!-- Password -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label id="password-label" class="block text-xs font-semibold text-slate-700">Create Owner Password *</label>
-                            <button type="button" onclick="togglePasswordVisibility()" class="text-[11px] font-medium text-indigo-600 hover:underline">Show</button>
-                        </div>
-                        <div class="relative">
-                            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
-                            <input type="password" id="input-password" required minlength="4" placeholder="Enter secure password" class="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
-                        </div>
-                    </div>
-
-                    <button type="submit" id="auth-submit-btn" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-600/25 transition flex items-center justify-center gap-2 mt-2">
-                        <span>Create Account & Enter Dashboard</span>
-                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                    </button>
+                    <button type="submit" id="auth-submit-btn"><span>Sign in</span><i data-lucide="arrow-right"></i></button>
                 </form>
-                <div class="mt-4 text-center text-xs text-slate-600">
-                    New: <a href="/neon-signup" class="font-semibold text-indigo-600 underline underline-offset-2">Create a Neon-managed email account</a>
-                </div>
-
-                <!-- Divider & Quick Demo Login for Coordinator -->
-                <div class="relative my-6">
-                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
-                    <div class="relative flex justify-center text-xs">
-                        <span class="px-3 bg-white text-slate-400 font-medium">Explore before signing up</span>
-                    </div>
-                </div>
-
-                <button type="button" onclick="quickDemoLogin()" class="w-full py-2.5 px-4 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold text-xs rounded-xl transition flex items-center justify-center gap-2">
-                    <i data-lucide="zap" class="w-4 h-4 text-emerald-600"></i>
-                    <span>Explore the demo workspace</span>
-                </button>
+                <div class="auth-divider"><span>or</span></div>
+                <button type="button" class="auth-demo" onclick="quickDemoLogin()"><i data-lucide="layout-dashboard"></i><span>Explore the demo</span><i data-lucide="arrow-up-right"></i></button>
+                <p class="auth-demo-note">Explore with sample data, without creating an account.</p>
+                <p id="auth-neon-link" class="hidden auth-neon-note"><a href="/neon-signup">Neon-managed email account</a> (separate from workspace access)</p>
             </div>
-        </div>
+            <footer class="auth-bottom"><span>InvenTrack</span><span>Inventory &amp; sales workspace</span></footer>
+        </main>
+        <aside class="auth-brand" aria-label="Product overview">
+            <div class="auth-brand-copy">
+                <div class="auth-kicker"><span></span> BUILT FOR EVERYDAY BUSINESS</div>
+                <h2>Know your stock.<br>Own your day.</h2>
+                <p>Inventory, billing and business insights in one connected workspace.</p>
+            </div>
+            <div class="auth-product-preview" aria-hidden="true">
+                <div class="auth-preview-top"><span><i data-lucide="layout-dashboard"></i> Overview</span><span class="auth-preview-tag">Illustrative preview</span></div>
+                <div class="auth-preview-body">
+                    <div class="auth-preview-title"><strong>Business overview</strong><small>Today</small></div>
+                    <div class="auth-preview-stats">
+                        <div><span>Today's sales</span><strong>&#8377;24,850</strong><small>Sales summary</small></div>
+                        <div><span>Products</span><strong>128</strong><small>Inventory catalog</small></div>
+                    </div>
+                    <div class="auth-preview-chart">
+                        <div><strong>Sales activity</strong><span>Last 7 days</span></div>
+                        <div class="auth-bars"><b style="--h:34%"></b><b style="--h:57%"></b><b style="--h:44%"></b><b style="--h:74%"></b><b style="--h:60%"></b><b style="--h:88%"></b><b style="--h:77%"></b></div>
+                        <div class="auth-days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+                    </div>
+                    <div class="auth-preview-stock"><i data-lucide="mic"></i><div><strong>Voice-enabled inventory</strong><small>Speak items. Review. Save.</small></div><i data-lucide="arrow-right"></i></div>
+                </div>
+            </div>
+            <div class="auth-brand-footer"><span><i data-lucide="boxes"></i> Inventory</span><span><i data-lucide="receipt"></i> Billing</span><span><i data-lucide="chart-no-axes-combined"></i> Insights</span></div>
+        </aside>
     </div>
 
     <!-- =====================================================================
@@ -1068,7 +958,7 @@
         // -------------------------------------------------------------------
         // STATE MANAGEMENT & INITIAL SAMPLE DATA (INDIAN SMALL BUSINESS)
         // -------------------------------------------------------------------
-        let authMode = 'signup'; // 'signup' or 'login'
+        let authMode = 'login'; // 'signup' or 'login'
         let currentOwner = null;
         let selectedPosCategory = 'All';
         let cart = [];
@@ -1172,29 +1062,34 @@
             password.autocomplete = signingUp ? 'new-password' : 'current-password';
             password.minLength = signingUp ? 8 : 1;
 
-            if (mode === 'signup') {
-                tabSignup.className = 'py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm transition-all';
-                tabLogin.className = 'py-2.5 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
-                signupFields.classList.remove('hidden');
-                heading.textContent = 'Register Your Business';
-                subtext.textContent = 'Create an owner profile with email, mobile number & password to enter the dashboard.';
-                passLabel.textContent = 'Create Owner Password *';
-                submitBtn.innerHTML = '<span>Create Account & Enter Dashboard</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
-            } else {
-                tabLogin.className = 'py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm transition-all';
-                tabSignup.className = 'py-2.5 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all';
-                signupFields.classList.add('hidden');
-                heading.textContent = 'Owner Portal Login';
-                subtext.textContent = 'Enter your registered email or mobile number and password.';
-                passLabel.textContent = 'Enter Password *';
-                submitBtn.innerHTML = '<span>Login to Dashboard</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
-            }
+            tabSignup.setAttribute('aria-pressed', String(signingUp));
+            tabLogin.setAttribute('aria-pressed', String(!signingUp));
+            signupFields.classList.toggle('hidden', !signingUp);
+            document.getElementById('input-biz-name').disabled = !signingUp;
+            document.getElementById('input-biz-name').required = signingUp;
+            document.querySelectorAll('input[name="bizType"]').forEach(field => field.disabled = !signingUp);
+            document.getElementById('auth-password-hint').classList.toggle('hidden', !signingUp);
+            document.getElementById('auth-neon-link').classList.toggle('hidden', !signingUp);
+            heading.textContent = signingUp ? 'Create your workspace.' : 'Welcome back.';
+            subtext.textContent = signingUp ? 'Set up your business in one place.' : 'Sign in to manage your business workspace.';
+            passLabel.textContent = signingUp ? 'Create password' : 'Password';
+            submitBtn.querySelector('span').textContent = signingUp ? 'Create account' : 'Sign in';
+            password.type = 'password';
+            const toggle = document.getElementById('auth-password-toggle');
+            toggle.textContent = 'Show';
+            toggle.setAttribute('aria-label', 'Show password');
+            toggle.setAttribute('aria-pressed', 'false');
             lucide.createIcons();
         }
 
         function togglePasswordVisibility() {
             const passInput = document.getElementById('input-password');
             passInput.type = passInput.type === 'password' ? 'text' : 'password';
+            const visible = passInput.type === 'text';
+            const toggle = document.getElementById('auth-password-toggle');
+            toggle.textContent = visible ? 'Hide' : 'Show';
+            toggle.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+            toggle.setAttribute('aria-pressed', String(visible));
         }
 
         function handleAuthSubmit(e) {
