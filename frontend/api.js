@@ -155,6 +155,36 @@
         return result;
     };
 
+    window.saveVoiceRestock = async function(items) {
+        const result = await api('/api/products/voice-restock', {
+            method: 'POST', body: JSON.stringify({ items })
+        });
+        try { await loadStore(); }
+        catch (_) { return { ...result, refreshFailed: true }; }
+        return result;
+    };
+
+    window.addVoiceBillingItems = async function(items) {
+        if (checkoutPending) throw new Error('Checkout is already in progress.');
+        await loadStore();
+        const next = cart.map(item => ({ ...item }));
+        for (const item of items) {
+            const product = inventory.find(p => p.id === item.id);
+            if (!product || !Number.isInteger(item.qty) || item.qty < 1)
+                throw new Error('Select a valid product and quantity.');
+            const existing = next.find(p => p.id === item.id);
+            const qty = (existing?.qty || 0) + item.qty;
+            if (qty > product.stock || qty > 100000)
+                throw new Error('Insufficient stock for ' + product.name);
+            if (existing) existing.qty = qty;
+            else next.push({id: product.id, name: product.name, price: product.price, qty});
+        }
+        if (next.length > 200) throw new Error('Too many items in this bill.');
+        cart = next;
+        switchTab('billing');
+        return {items};
+    };
+
     window.deleteInventoryItem = async function(id) {
         try {
             await api('/api/products/' + id, { method: 'DELETE' });

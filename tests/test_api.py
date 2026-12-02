@@ -195,3 +195,33 @@ def test_voice_script_and_microphone_policy(client):
     assert "voice-inventory-open" in page.text
     assert "microphone=(self)" in page.headers["Permissions-Policy"]
     assert client.get("/voice_inventory.js").status_code == 200
+
+def test_voice_restock_atomic_and_owner_scoped(client):
+    account(client)
+    first = product(client, "Voice Restock Rice")
+    second = product(client, "Voice Restock Milk")
+    data = {"items": [{"id": first["id"], "qty": 20}, {"id": second["id"], "qty": 10}]}
+    invalid = {"items": [data["items"][0], {"id": 999999999, "qty": 1}]}
+    assert client.post("/api/products/voice-restock", json=invalid).status_code == 404
+    assert all(p["stock"] == 5 for p in client.get("/api/products").json())
+    result = client.post("/api/products/voice-restock", json=data)
+    assert result.status_code == 200, result.text
+    assert {p["id"]: p["stock"] for p in result.json()["items"]} == {first["id"]: 25, second["id"]: 15}
+    client.post("/api/auth/logout")
+    assert client.post("/api/products/voice-restock", json=data).status_code == 401
+    account(client, "other-restock@example.com", "8888888888")
+    assert client.post("/api/products/voice-restock", json=data).status_code == 404
+
+def test_postgres_startup_connection_error_is_actionable(monkeypatch):
+    from psycopg import OperationalError
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("DATABASE_URL", "postgresql://fake:synthetic-secret@localhost/test")
+    monkeypatch.setenv("INVENTRACK_AI_KEY", Fernet.generate_key().decode())
+    def fail():
+        raise OperationalError("synthetic-secret connection failure")
+    monkeypatch.setattr(server, "init_db", fail)
+    with pytest.raises(RuntimeError, match="PostgreSQL startup connection failed") as caught:
+        with TestClient(server.app):
+            pass
+    assert "synthetic-secret" not in str(caught.value)
+    assert "will not fall back to SQLite" in str(caught.value)

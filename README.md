@@ -32,24 +32,36 @@ The backend handles tenant authorization, invoice calculations, stock transactio
 
 The hosted link is a demo. Production persistence, payment enablement, backup restoration and managed-auth integration must be validated for the actual deployment.
 
-## Voice inventory entry
+## Voice inventory and billing
 
-Open Inventory and select **Voice entry**. In a supported browser on HTTPS or
-localhost, start the microphone and say, for example, "Add 20 packets of rice at
-60 rupees each and add 10 bottles of juice at 35 rupees each." Indian English
-speech recognition may use the browser's online service; users can also type the
-same command without microphone access. Extracted rows are editable, including
-category (initially Groceries), cost and low-stock threshold (initially 8).
-Review all fields and confirm. The authenticated batch API saves up to 20 new
-products in one transaction and refreshes the inventory and billing catalog.
-Unrecognized commands are rejected rather than guessed. Voice entry creates new
-products; it does not match or restock existing products. If a save result is
-uncertain, check inventory before retrying to avoid duplicates.
+Open Inventory and select **Voice entry**, or Point of sale and select
+**Voice billing**. Choose New products, Restock existing products, or Add to
+bill. Select English (India), Hindi or Kannada. The browser speech service
+may require internet access; typed transcripts also work.
+
+Examples (quantity first):
+- English: Add 20 rice packets at 60 rupees each; Restock 20 rice and 10 juice; Bill 2 rice and 3 juice.
+- Hindi: 20 चावल 60 रुपये; दो चावल और ३ जूस.
+- Kannada: 20 ಅಕ್ಕಿ 60 ರೂಪಾಯಿ; ಎರಡು ಅಕ್ಕಿ ಮತ್ತು ೩ ಜ್ಯೂಸ್.
+
+The parser supports bounded command formats, digits in the three languages,
+common Hindi/Kannada number words (0–20), and a small grocery alias map.
+Unknown or ambiguous catalog matches require manual selection. New product
+rows default to Groceries and a low-stock threshold of 8; review the fields
+before confirming. An exact existing name in the creation preview prompts
+the user to select Restock instead.
+
+Authenticated batch APIs create or restock up to 20 products transactionally.
+Billing adds reviewed items to the existing cart at catalog prices and checks
+available stock. The normal checkout confirmation creates the invoice and
+deducts stock on the server. If a database save result is uncertain, check
+inventory before retrying to avoid duplicates.
 
 Tests: \`node --test tests/test_voice_inventory.cjs\`, \`py -m pytest -q tests/test_api.py\`.
-The optional \`py tests/voice_browser_acceptance.py\` requires Playwright and Edge,
-uses a temporary database, and injects synthetic speech results; it does not
-validate actual microphone transcription.
+The optional \`py tests/voice_browser_acceptance.py\` uses Playwright/Edge,
+a temporary SQLite database, synthetic English speech results and typed
+Kannada/Hindi commands. It does not validate live microphone transcription,
+arbitrary multilingual conversation, or live PostgreSQL persistence.
 
 ## Owner login
 

@@ -140,9 +140,21 @@ async def lifespan(_: FastAPI):
         raise RuntimeError("Refusing to accept real data on an ephemeral Render filesystem; configure DATABASE_URL")
     if os.getenv("DATABASE_URL") and not os.getenv("INVENTRACK_AI_KEY"):
         raise RuntimeError("Persistent DATABASE_URL requires a persistent INVENTRACK_AI_KEY for encrypted AI model credentials")
-    init_db()
-    from backend.ai_models import init_ai_db
-    init_ai_db()
+    try:
+        init_db()
+        from backend.ai_models import init_ai_db
+        init_ai_db()
+    except Exception as exc:
+        if os.getenv("DATABASE_URL"):
+            from psycopg import OperationalError
+            if isinstance(exc, OperationalError):
+                # Do not expose connection strings or database credentials in logs.
+                raise RuntimeError(
+                    "PostgreSQL startup connection failed. Check the configured endpoint, "
+                    "DNS resolution, network access, TLS and database credentials. "
+                    "The application will not fall back to SQLite."
+                ) from None
+        raise
     yield
 
 
@@ -677,6 +689,38 @@ def restock(product_id: int, payload: Restock, owner=Depends(current_owner)):
             raise HTTPException(404, "Product not found")
         return product_json(con.execute("SELECT * FROM products WHERE id=?",
                                         (product_id,)).fetchone())
+
+
+class VoiceRestockItem(Restock):
+    id: int = Field(gt=0)
+
+
+class VoiceRestockBatch(BaseModel):
+    items: list[VoiceRestockItem] = Field(min_length=1, max_length=20)
+
+
+@app.post("/api/products/voice-restock")
+def voice_restock(payload: VoiceRestockBatch, owner=Depends(current_owner)):
+    totals = {}
+    for item in payload.items:
+        totals[item.id] = totals.get(item.id, 0) + item.qty
+    if any(qty > 1000000 for qty in totals.values()):
+        raise HTTPException(422, "Restock quantity exceeds limit")
+    with database() as con:
+        con.execute("BEGIN IMMEDIATE")
+        saved = []
+        for product_id, qty in totals.items():
+            row = con.execute("SELECT * FROM products WHERE id=? AND owner_id=?",
+                              (product_id, owner["id"])).fetchone()
+            if not row:
+                raise HTTPException(404, "Product not found")
+            if row["stock"] + qty > 100000000:
+                raise HTTPException(422, "Stock exceeds limit")
+            con.execute("UPDATE products SET stock=stock+? WHERE id=? AND owner_id=?",
+                        (qty, product_id, owner["id"]))
+            saved.append(product_json(con.execute("SELECT * FROM products WHERE id=? AND owner_id=?",
+                                                   (product_id, owner["id"])).fetchone()))
+        return {"items": saved}
 
 
 @app.delete("/api/products/{product_id}")

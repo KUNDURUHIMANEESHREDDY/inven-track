@@ -27,12 +27,85 @@
             return {name, stock, price, category:'Groceries', minStock:8, costPrice:null};
         });
     }
-    if (typeof module === 'object' && module.exports) module.exports = {parseVoiceInventory};
+    const localeWords = {
+        'hi-IN': ['शून्य','एक','दो','तीन','चार','पांच','छह','सात','आठ','नौ','दस','ग्यारह','बारह','तेरह','चौदह','पंद्रह','सोलह','सत्रह','अठारह','उन्नीस','बीस'],
+        'kn-IN': ['ಸೊನ್ನೆ','ಒಂದು','ಎರಡು','ಮೂರು','ನಾಲ್ಕು','ಐದು','ಆರು','ಏಳು','ಎಂಟು','ಒಂಬತ್ತು','ಹತ್ತು','ಹನ್ನೊಂದು','ಹನ್ನೆರಡು','ಹದಿಮೂರು','ಹದಿನಾಲ್ಕು','ಹದಿನೈದು','ಹದಿನಾರು','ಹದಿನೇಳು','ಹದಿನೆಂಟು','ಹತ್ತೊಂಬತ್ತು','ಇಪ್ಪತ್ತು']
+    };
+    function digits(text) {
+        return text.replace(/[\u0966-\u096f\u0ce6-\u0cef]/g, c => String(c.charCodeAt(0) - (c.charCodeAt(0) < 0x0ce6 ? 0x0966 : 0x0ce6)));
+    }
+    function parseCommand(text, mode = 'create', lang = 'en-IN') {
+        if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw new Error('Enter a transcript of up to 2000 characters.');
+        if (!['create','restock','bill'].includes(mode)) throw new Error('Choose a valid action.');
+        text = digits(text).trim().replace(/[.!?।]+$/, '');
+        if (lang === 'en-IN' && mode === 'create') return parseVoiceInventory(text);
+        const local = localeWords[lang];
+        if (!local && lang !== 'en-IN') throw new Error('Unsupported language.');
+        const separator = lang === 'hi-IN' ? /\s*(?:;|,|\n|\s+और\s+)\s*/ : lang === 'kn-IN' ? /\s*(?:;|,|\n|\s+ಮತ್ತು\s+)\s*/ : /\s*(?:;|,|\n|\s+and\s+(?=(?:add |restock |bill |sell )?(?:\d|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|twenty\b|thirty\b)))\s*/i;
+        const chunks = text.split(separator);
+        if (chunks.length > 20) throw new Error('At most 20 items per batch.');
+        const quantityPattern = local ? '(?:\\d+|' + local.join('|') + (lang === 'hi-IN' ? '|पाँच|पन्द्रह' : '') + ')' : num;
+        const readQuantity = raw => {
+            if (/^\d+$/.test(raw)) return Number(raw);
+            if (!local) return number(raw.toLowerCase());
+            return raw === 'पाँच' ? 5 : raw === 'पन्द्रह' ? 15 : local.indexOf(raw);
+        };
+        return chunks.map(chunk => {
+            let part = chunk.trim();
+            if (lang === 'hi-IN') part = part.replace(/^(?:जोड़ें|बिल में जोड़ें|स्टॉक बढ़ाएं)\s+/, '').replace(/\s+(?:जोड़ें|जोड़ो|डालें|बढ़ाएं|बिल बनाएं)$/, '');
+            else if (lang === 'kn-IN') part = part.replace(/^(?:ಸೇರಿಸಿ|ಬಿಲ್ ಮಾಡಿ|ಸ್ಟಾಕ್ ಹೆಚ್ಚಿಸಿ)\s+/, '').replace(/\s+(?:ಸೇರಿಸಿ|ಹೆಚ್ಚಿಸಿ|ಬಿಲ್ ಮಾಡಿ)$/, '');
+            else part = part.replace(/^(?:add|restock|bill|sell)\s+/i, '');
+            let match;
+            if (mode === 'create') {
+                const currency = lang === 'hi-IN' ? '(?:रुपये|रुपए|रुपया)' : '(?:ರೂಪಾಯಿ|ರೂಪಾಯಿಗಳು)';
+                const suffix = lang === 'hi-IN' ? '(?:\\s+(?:प्रति इकाई|प्रति पीस|प्रत्येक))?' : '(?:\\s+(?:ಪ್ರತಿ ಘಟಕ|ಪ್ರತಿ|ಒಂದಕ್ಕೆ))?';
+                match = new RegExp('^(' + quantityPattern + ')\\s+(.+?)\\s+(\\d+(?:\\.\\d{1,2})?|' + local.join('|') + ')\\s*' + currency + suffix + '$').exec(part);
+            } else match = new RegExp('^(' + quantityPattern + ')\\s+(.+)$','i').exec(part);
+            if (!match) throw new Error('Use the shown command format, with a quantity before each item.');
+            const qty = readQuantity(match[1]), name = match[2].trim();
+            if (!Number.isInteger(qty) || qty < (mode === 'create' ? 0 : 1) || qty > (mode === 'bill' ? 100000 : mode === 'restock' ? 1000000 : 100000000) || !name || name.length > 120 || /[;,]/.test(name)) throw new Error('Invalid item name or quantity.');
+            if (mode !== 'create') {
+                if (/\b(?:at|priced at|for)\s+\d/i.test(name)) throw new Error('Use the existing product price; do not specify a price.');
+                return {name, qty};
+            }
+            const price = /^\d+(?:\.\d{1,2})?$/.test(match[3]) ? Number(match[3]) : readQuantity(match[3]);
+            if (!Number.isFinite(price) || price <= 0 || price > 100000000) throw new Error('Invalid unit price.');
+            return {name, stock:qty, price, category:'Groceries', minStock:8, costPrice:null};
+        });
+    }
+    function normalizedName(name) {
+        return String(name).normalize('NFKC').toLocaleLowerCase('en-IN').replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
+    }
+    const aliases = new Map([['चावल','rice'],['दूध','milk'],['चीनी','sugar'],['नमक','salt'],['जूस','juice'],['अक्कि','rice'],['ಅಕ್ಕಿ','rice'],['ಹಾಲು','milk'],['ಸಕ್ಕರೆ','sugar'],['ಉಪ್ಪು','salt'],['ಜ್ಯೂಸ್','juice']]);
+    function matchProducts(name, products) {
+        const query = normalizedName(name);
+        if (!query) return [];
+        const exact = products.filter(p => normalizedName(p.name) === query);
+        if (exact.length) return exact;
+        const key = aliases.get(query) || query;
+        const terms = key.split(' ');
+        return products.filter(p => {
+            const tokens = normalizedName(p.name).split(' ');
+            return terms.every(term => tokens.includes(term));
+        });
+    }
+    if (typeof module === 'object' && module.exports) module.exports = {parseVoiceInventory, parseCommand, matchProducts};
     if (typeof document === 'undefined') return;
     const el = id => document.getElementById('voice-inventory-' + id);
     const dialog = el('dialog'), input = el('text'), rows = el('rows'), status = el('status'), save = el('save'), mic = el('mic'), extract = el('parse'), close = el('close');
     if (!dialog) return;
+    const mode = el('mode'), lang = el('lang'), example = el('example');
     let recognition = null, saving = false;
+    const catalog = () => typeof inventory === 'undefined' ? [] : inventory.slice();
+    function updateExample() {
+        const samples = {
+            'en-IN': {create:'Add 20 rice packets at 60 rupees each and add 10 juice bottles at 35 rupees each.',restock:'Restock 20 rice and 10 juice.',bill:'Bill 2 rice and 3 juice.'},
+            'hi-IN': {create:'20 चावल 60 रुपये और 10 जूस 35 रुपये',restock:'20 चावल और 10 जूस',bill:'2 चावल और 3 जूस'},
+            'kn-IN': {create:'20 ಅಕ್ಕಿ 60 ರೂಪಾಯಿ ಮತ್ತು 10 ಜ್ಯೂಸ್ 35 ರೂಪಾಯಿ',restock:'20 ಅಕ್ಕಿ ಮತ್ತು 10 ಜ್ಯೂಸ್',bill:'2 ಅಕ್ಕಿ ಮತ್ತು 3 ಜ್ಯೂಸ್'}
+        };
+        example.textContent = 'Example: ' + samples[lang.value][mode.value];
+        save.textContent = mode.value === 'bill' ? 'Confirm and add to bill' : mode.value === 'restock' ? 'Confirm and restock' : 'Confirm and save to inventory';
+    }
     const setStatus = message => { status.textContent = message; };
     function clearRows() { rows.replaceChildren(); save.disabled = true; }
     function stopMic() {
@@ -71,12 +144,46 @@
         save.disabled = false;
         setStatus(items.length + ' item(s) extracted. Check prices, category and quantity before confirming.');
     }
+    function renderExisting(items) {
+        clearRows();
+        const products = catalog();
+        if (!products.length) { setStatus('No existing products. Create an item first.'); return; }
+        items.forEach((item, index) => {
+            const card = document.createElement('fieldset');
+            card.className = 'grid grid-cols-2 gap-2 border rounded-xl p-3';
+            const legend = document.createElement('legend');
+            legend.textContent = 'Item ' + (index + 1) + ': ' + item.name; card.append(legend);
+            const matches = matchProducts(item.name, products);
+            const label = document.createElement('label'); label.textContent = 'Select product';
+            const select = document.createElement('select');
+            select.required = true; select.dataset.field = 'id'; select.className = 'block w-full border rounded-lg p-2 text-sm';
+            const blank = document.createElement('option'); blank.value = ''; blank.textContent = 'Choose product'; select.append(blank);
+            products.forEach(p => {
+                const option = document.createElement('option'); option.value = String(p.id);
+                option.textContent = p.name + ' | stock: ' + p.stock + ' | INR ' + p.price; select.append(option);
+            });
+            if (matches.length === 1) select.value = String(matches[0].id);
+            label.append(select); card.append(label);
+            const qtyLabel = document.createElement('label'); qtyLabel.textContent = 'Quantity';
+            const qty = document.createElement('input'); qty.type = 'number'; qty.dataset.field = 'qty'; qty.required = true; qty.min = '1'; qty.max = mode.value === 'bill' ? '100000' : '1000000'; qty.step = '1'; qty.value = String(item.qty); qty.className = 'block w-full border rounded-lg p-2 text-sm';
+            qtyLabel.append(qty); card.append(qtyLabel);
+            rows.append(card);
+        });
+        save.disabled = false;
+        setStatus('Check product matches and quantities. Ambiguous or unknown names require manual selection.');
+    }
     function parse() {
         stopMic(); clearRows();
-        try { render(parseVoiceInventory(input.value)); }
+        try {
+            const items = parseCommand(input.value, mode.value, lang.value);
+            if (mode.value === 'create') render(items); else renderExisting(items);
+        }
         catch (err) { setStatus(err.message); }
     }
-    el('open').addEventListener('click', () => { input.value = ''; clearRows(); setStatus('Speak or type item details. Nothing is saved until you confirm.'); dialog.showModal(); });
+    function open(initialMode) { mode.value = initialMode; input.value = ''; clearRows(); updateExample(); setStatus('Speak or type item details. Nothing is saved until you confirm.'); dialog.showModal(); }
+    el('open').addEventListener('click', () => open('create'));
+    document.getElementById('voice-billing-open').addEventListener('click', () => open('bill'));
+    [mode, lang].forEach(control => control.addEventListener('change', () => { stopMic(); clearRows(); updateExample(); setStatus('Extract the transcript using the selected action and language.'); }));
     close.addEventListener('click', () => { if (!saving) dialog.close(); });
     dialog.addEventListener('cancel', e => { if (saving) e.preventDefault(); });
     dialog.addEventListener('close', stopMic);
@@ -87,7 +194,7 @@
         const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!Recognition) { setStatus('Microphone recognition is unavailable in this browser. Type the details instead.'); return; }
         const active = new Recognition(); recognition = active;
-        active.lang = 'en-IN'; active.interimResults = false; active.continuous = false;
+        active.lang = lang.value; active.interimResults = false; active.continuous = false;
         active.onresult = e => {
             if (recognition !== active || !dialog.open) return;
             input.value = Array.from(e.results).filter(r => r.isFinal).map(r => r[0].transcript).join(' ');
@@ -109,20 +216,27 @@
             });
             return item;
         });
-        if (items.some(item => !item.name || !item.category)) { setStatus('Enter a name and category for each item.'); return; }
-        saving = true; stopMic(); save.disabled = mic.disabled = extract.disabled = close.disabled = input.disabled = true;
+        if (mode.value === 'create' && items.some(item => !item.name || !item.category)) { setStatus('Enter a name and category for each item.'); return; }
+        const action = mode.value;
+        if (action === 'create' && items.some(item => catalog().some(p => normalizedName(p.name) === normalizedName(item.name)))) {
+            setStatus('A product with this name already exists. Choose Restock existing products instead.'); return;
+        }
+        if (action !== 'create') {
+            for (const item of items) { item.id = Number(item.id); if (!Number.isInteger(item.id) || item.id <= 0) { setStatus('Select a product for every row.'); return; } }
+        }
+        saving = true; stopMic(); save.disabled = mic.disabled = extract.disabled = close.disabled = input.disabled = mode.disabled = lang.disabled = true;
         Array.from(rows.querySelectorAll('input,select')).forEach(c => c.disabled = true);
         setStatus('Saving to your inventory...');
         try {
-            const result = await window.saveVoiceInventory(items);
+            const result = await (action === 'create' ? window.saveVoiceInventory(items) : action === 'restock' ? window.saveVoiceRestock(items) : window.addVoiceBillingItems(items));
             clearRows(); input.value = '';
             if (result.refreshFailed) setStatus('Items saved. Reload the website to refresh the inventory.');
-            else { dialog.close(); window.showToast(result.items.length + ' item(s) saved to inventory.', 'success'); }
+            else { dialog.close(); window.showToast(action === 'bill' ? 'Items added to bill. Review and check out.' : result.items.length + ' item(s) saved to inventory.', 'success'); }
         } catch (err) {
             clearRows();
             setStatus('Save could not be confirmed: ' + err.message + '. Check inventory before extracting and retrying.');
         } finally {
-            saving = false; mic.disabled = extract.disabled = close.disabled = input.disabled = false;
+            saving = false; mic.disabled = extract.disabled = close.disabled = input.disabled = mode.disabled = lang.disabled = false;
         }
     });
 })();
